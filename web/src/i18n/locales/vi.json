@@ -7512,6 +7512,7 @@
     "US dollar (USD)": "Đô la Mỹ (USD)",
     "Usage": "Sử dụng",
     "Usage · {{price}}": "Mức sử dụng · {{price}}",
+    "Usage and error logs automatically include your IP address. You cannot turn this off.": "Nhật ký sử dụng và nhật ký lỗi tự động ghi lại địa chỉ IP của bạn. Bạn không thể tắt tính năng này.",
     "Usage at a glance": "Tổng quan mức dùng",
     "Usage guide": "Hướng dẫn sử dụng",
     "Usage logs": "Nhật ký sử dụng",

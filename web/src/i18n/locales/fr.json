@@ -7512,6 +7512,7 @@
     "US dollar (USD)": "Dollar américain (USD)",
     "Usage": "Utilisation",
     "Usage · {{price}}": "Usage · {{price}}",
+    "Usage and error logs automatically include your IP address. You cannot turn this off.": "Votre adresse IP est automatiquement enregistrée dans les journaux d’utilisation et d’erreurs. Vous ne pouvez pas désactiver cette option.",
     "Usage at a glance": "Vue d'ensemble de l'utilisation",
     "Usage guide": "Guide d'utilisation",
     "Usage logs": "Journaux d'utilisation",

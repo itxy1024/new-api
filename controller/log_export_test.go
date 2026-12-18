@@ -329,6 +329,45 @@ func TestAcquireLogExportLock(t *testing.T) {
 	}
 }
 
+func TestRequestLogsRecordClientIPRegardlessOfUserSetting(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	previousConsume, previousExport := common.LogConsumeEnabled, common.DataExportEnabled
+	common.LogConsumeEnabled, common.DataExportEnabled = true, false
+	t.Cleanup(func() {
+		common.LogConsumeEnabled, common.DataExportEnabled = previousConsume, previousExport
+	})
+
+	for _, tc := range []struct {
+		name, setting, remoteAddr, forwarded, wantIP string
+	}{
+		{"disabled", `{"record_ip_log":false}`, "127.0.0.1:4567", "203.0.113.8", "203.0.113.8"},
+		{"unset", `{}`, "[2001:db8::17]:4567", "", "2001:db8::17"},
+		{"enabled", `{"record_ip_log":true}`, "192.0.2.17:4567", "198.51.100.9", "192.0.2.17"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			user := model.User{Username: "ip-" + tc.name, AffCode: "ip-" + tc.name, Setting: tc.setting}
+			require.NoError(t, db.Create(&user).Error)
+			c, engine := gin.CreateTestContext(httptest.NewRecorder())
+			require.NoError(t, engine.SetTrustedProxies([]string{"127.0.0.1"}))
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+			c.Request.RemoteAddr = tc.remoteAddr
+			if tc.forwarded != "" {
+				c.Request.Header.Set("X-Forwarded-For", tc.forwarded)
+			}
+			model.RecordConsumeLog(c, user.Id, model.RecordConsumeLogParams{Other: model.NewLogOther()})
+			model.RecordErrorLog(c, user.Id, 1, "model", "token", "error", 1, 1, false, "default", model.NewLogOther())
+
+			logs := callLogHandler(t, ExportUserLogs, user.Id, common.RoleCommonUser, "")
+			require.Len(t, logs, 3)
+			require.Equal(t, true, logs[2]["success"])
+			assert.EqualValues(t, model.LogTypeError, logs[0]["type"])
+			assert.Equal(t, tc.wantIP, logs[0]["ip"])
+			assert.EqualValues(t, model.LogTypeConsume, logs[1]["type"])
+			assert.Equal(t, tc.wantIP, logs[1]["ip"])
+		})
+	}
+}
+
 func TestLogSensitiveFieldsFollowViewerPermissions(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	owner, _ := setupAccessTokenAudit(t)

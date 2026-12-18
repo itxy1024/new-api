@@ -7512,6 +7512,7 @@
     "US dollar (USD)": "米ドル（USD）",
     "Usage": "使用量",
     "Usage · {{price}}": "使用量 · {{price}}",
+    "Usage and error logs automatically include your IP address. You cannot turn this off.": "利用ログとエラーログには IP アドレスが自動的に記録されます。この機能は無効にできません。",
     "Usage at a glance": "使用状況の概要",
     "Usage guide": "使用ガイド",
     "Usage logs": "使用ログ",

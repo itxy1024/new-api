@@ -7512,6 +7512,7 @@
     "US dollar (USD)": "美元（USD）",
     "Usage": "用量",
     "Usage · {{price}}": "用量 · {{price}}",
+    "Usage and error logs automatically include your IP address. You cannot turn this off.": "使用紀錄和錯誤紀錄會自動記錄你的 IP 位址，無法在個人設定中關閉。",
     "Usage at a glance": "用量概覽",
     "Usage guide": "使用教學",
     "Usage logs": "使用日誌",

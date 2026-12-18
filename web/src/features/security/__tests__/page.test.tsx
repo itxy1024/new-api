@@ -58,6 +58,7 @@ const profile: UserProfile = {
   setting: JSON.stringify({
     notify_type: 'email',
     quota_warning_threshold: 500000,
+    record_ip_log: false,
   }),
 }
 
@@ -182,9 +183,11 @@ describe('security page migration', () => {
     expect(
       await within(verification).findByText('Two-Factor Authentication')
     ).toBeVisible()
-    expect(
-      within(verification).getByRole('switch', { name: 'Record IP Address' })
-    ).toBeVisible()
+    const privacy = within(verification).getByRole('region', {
+      name: 'Privacy',
+    })
+    expect(within(privacy).getByText('Record IP Address')).toBeVisible()
+    expect(within(privacy).queryByRole('switch')).not.toBeInTheDocument()
     expect(verification).toHaveClass('xl:sticky', 'xl:top-0')
     expect(verification.parentElement).toHaveClass(
       'grid',
@@ -194,9 +197,6 @@ describe('security page migration', () => {
     expect(within(access).getByText('Access tokens')).toBeVisible()
     expect(
       await within(access).findByText('No active login sessions')
-    ).toBeVisible()
-    expect(
-      screen.getByRole('switch', { name: 'Record IP Address' })
     ).toBeVisible()
     expect(
       within(screen.getByRole('region', { name: 'Account Actions' })).getByRole(
@@ -255,7 +255,7 @@ describe('security page migration', () => {
     ).not.toBeInTheDocument()
     expect(screen.queryByText('Account Bindings')).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('switch', { name: 'Record IP Address' })
+      screen.queryByRole('region', { name: 'Privacy' })
     ).not.toBeInTheDocument()
     expect(api.get).not.toHaveBeenCalledWith('/api/user/passkey')
     expect(api.get).not.toHaveBeenCalledWith('/api/user/2fa/status')

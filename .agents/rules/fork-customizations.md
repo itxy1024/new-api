@@ -168,10 +168,17 @@
 - 重点路径：`go.mod`、`go.sum`、`web/package.json`、`web/bun.lock`、`web/src/i18n/locales/`、`web/src/routeTree.gen.ts`、`web/src/styles/index.css`、`web/src/components/data-table/toolbar/`、`web/src/components/model-group-selector.tsx`。
 - `volc.html` 等本地辅助文件也不得仅因上游不存在或未列为业务页面而顺手删除；是否清理应以用户要求和实际使用证据为依据。
 
+### 20. 消费日志和错误日志统一记录请求 IP
+
+- 写入请求消费日志和错误日志时，统一使用 Gin 的 `ClientIP()`，沿用现有可信代理配置。个人设置 `record_ip_log` 为真、为假或缺失时行为一致，写日志时不查询此设置。
+- 保留旧字段的读写兼容、站点日志开关和既有查看及导出权限。无 HTTP 请求时不虚构 IP，不回填历史记录。
+- 安全页「隐私」说明自动记录 IP，不能恢复无效的个人开关或保存按钮。
+- 实现见 `model/log.go`、`web/src/features/security/components/privacy-card.tsx`。回归见 `controller/log_export_test.go` 的 `TestRequestLogsRecordClientIPRegardlessOfUserSetting`、安全页及隐私卡片测试。
+
 ## 上游同步与交付检查
 
 1. 记录当前提交、分支、远程及工作区状态；保护用户未提交修改，创建可恢复的备份后再合并。
-2. 比较本地独有提交和文件差异，检查本文件全部 19 项，不只看最近一次修复。可使用 `git log --no-merges upstream/main..HEAD`、`git diff --name-status upstream/main...HEAD`；上游 ref 是否已刷新要明确说明。
+2. 比较本地独有提交和文件差异，检查本文件全部 20 项，不只看最近一次修复。可使用 `git log --no-merges upstream/main..HEAD`、`git diff --name-status upstream/main...HEAD`；上游 ref 是否已刷新要明确说明。
 3. 基线查证可使用 `git diff 8faf1d45e8c101974dc7483324d3d91c8a462ffe 040e4a3a1ca8b2dfe253effa11411a6597a29bea -- <相关路径>`；不要把当时的全部差异机械应用到未来版本。
 4. 冲突按业务行为整合；上游等价实现可以替换旧实现，但必须保留原用户能力、权限边界、接口和数据兼容，并说明映射。不得用删除本地测试来消除回归失败。
 5. 验证相关功能的实际行为。尤其检查管理员默认/授权/撤销/超级管理员、请求输入的列表与导出、真实路由与展示渠道隔离、聚合分组缓存、多张图片、历史记录、存储和返佣。根据涉及范围执行项目要求的数据库矩阵与子模块独立构建。
