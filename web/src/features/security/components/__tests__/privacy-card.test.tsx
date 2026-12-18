@@ -16,22 +16,41 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 
-import { PrivacyCard } from '../privacy-card'
+import { api } from '@/lib/api'
+
+import { profile, renderPage } from '../../__tests__/render-page'
 
 describe('privacy settings', () => {
-  it('explains automatic IP logging without offering a switch or save action', () => {
-    render(<PrivacyCard />)
+  it.each([true, false, undefined])(
+    'omits the IP recording card when the saved preference is %s',
+    async (recordIpLog) => {
+      vi.mocked(api.get).mockResolvedValueOnce({
+        data: {
+          success: true,
+          data: {
+            ...profile,
+            setting: JSON.stringify({ record_ip_log: recordIpLog }),
+          },
+        },
+      })
+      await renderPage()
+      expect(await screen.findByText('Passkey Login')).toBeVisible()
 
-    expect(screen.getByText('Record IP Address')).toBeVisible()
-    expect(
-      screen.getByText(
-        'Usage and error logs automatically include your IP address. You cannot turn this off.'
-      )
-    ).toBeVisible()
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
-  })
+      expect(screen.queryByText('Record IP Address')).not.toBeInTheDocument()
+      expect(
+        screen.queryByText(
+          'Usage and error logs automatically include your IP address. You cannot turn this off.'
+        )
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('heading', { name: 'Privacy' })
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('switch', { name: 'Record IP Address' })
+      ).not.toBeInTheDocument()
+    }
+  )
 })

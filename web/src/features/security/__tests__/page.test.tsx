@@ -16,148 +16,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRoute,
-  createRouter,
-  RouterProvider,
-} from '@tanstack/react-router'
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { Profile } from '@/features/profile'
-import type { UserProfile } from '@/features/profile/types'
 import { api } from '@/lib/api'
-import { useAuthStore } from '@/stores/auth-store'
 
-import { Security } from '../index'
-
-const profile: UserProfile = {
-  id: 1,
-  username: 'alice',
-  display_name: 'Alice',
-  role: 1,
-  group: 'default',
-  quota: 1000000,
-  used_quota: 0,
-  request_count: 0,
-  status: 1,
-  aff_count: 0,
-  aff_quota: 0,
-  aff_history_quota: 0,
-  created_time: 0,
-  setting: JSON.stringify({
-    notify_type: 'email',
-    quota_warning_threshold: 500000,
-    record_ip_log: false,
-  }),
-}
-
-beforeEach(() => {
-  vi.stubGlobal('localStorage', {
-    getItem: () => null,
-    setItem: () => undefined,
-    removeItem: () => undefined,
-  })
-  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
-  useAuthStore
-    .getState()
-    .auth.setUser({ ...profile, permissions: { sidebar_settings: false } })
-  vi.spyOn(api, 'get').mockImplementation(async (url) => {
-    if (url === '/api/user/access_tokens') {
-      return { data: { success: true, data: { items: [], legacy: null } } }
-    }
-    if (url === '/api/user/access_tokens/catalog') {
-      return {
-        data: {
-          success: true,
-          data: { groups: [], max_tokens: 20, default_expiry_days: 30 },
-        },
-      }
-    }
-    if (url === '/api/user/self') {
-      return { data: { success: true, data: profile } }
-    }
-    if (url === '/api/user/passkey') {
-      return { data: { success: true, data: { enabled: false } } }
-    }
-    if (url === '/api/user/2fa/status') {
-      return {
-        data: {
-          success: true,
-          data: { enabled: false, locked: false, backup_codes_remaining: 0 },
-        },
-      }
-    }
-    if (url === '/api/user/sessions') {
-      return { data: { success: true, data: [] } }
-    }
-    throw new Error(`Unexpected GET ${url}`)
-  })
-})
-
-afterEach(() => {
-  cleanup()
-  vi.unstubAllGlobals()
-  useAuthStore.getState().auth.reset()
-  vi.restoreAllMocks()
-})
-
-async function renderPage(path = '/security') {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
-  client.setQueryData(['status'], {
-    checkin_enabled: false,
-    wechat_login: true,
-    github_oauth: true,
-    oidc_enabled: true,
-    custom_oauth_providers: [
-      {
-        id: 1,
-        name: 'Gitea',
-        slug: 'gitea',
-        client_id: 'test-client',
-        authorization_endpoint: 'https://example.com/oauth/authorize',
-        scopes: 'openid',
-      },
-    ],
-  })
-  const root = createRootRoute()
-  const security = createRoute({
-    getParentRoute: () => root,
-    path: '/security',
-    component: Security,
-  })
-  const personal = createRoute({
-    getParentRoute: () => root,
-    path: '/profile',
-    component: Profile,
-  })
-  const router = createRouter({
-    routeTree: root.addChildren([security, personal]),
-    history: createMemoryHistory({ initialEntries: [path] }),
-  })
-  await router.load()
-  const rendered = render(
-    <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
-  )
-  return { ...rendered, router }
-}
+import { renderPage } from './render-page'
 
 describe('security page migration', () => {
-  it('places account management on the left and verification and privacy on the right', async () => {
+  it('keeps account management on the left and security verification on the right', async () => {
     await renderPage()
     const login = await screen.findByRole('region', {
       name: 'Login & Authentication',
@@ -170,7 +38,6 @@ describe('security page migration', () => {
       'Login & Authentication',
       'Sessions & Access',
       'Account Actions',
-      'Privacy',
     ])
     expect(
       within(login).getByRole('button', { name: 'Change Password' })
@@ -183,11 +50,6 @@ describe('security page migration', () => {
     expect(
       await within(verification).findByText('Two-Factor Authentication')
     ).toBeVisible()
-    const privacy = within(verification).getByRole('region', {
-      name: 'Privacy',
-    })
-    expect(within(privacy).getByText('Record IP Address')).toBeVisible()
-    expect(within(privacy).queryByRole('switch')).not.toBeInTheDocument()
     expect(verification).toHaveClass('xl:sticky', 'xl:top-0')
     expect(verification.parentElement).toHaveClass(
       'grid',

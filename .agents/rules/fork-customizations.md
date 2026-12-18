@@ -172,8 +172,8 @@
 
 - 写入请求消费日志和错误日志时，统一使用 Gin 的 `ClientIP()`，沿用现有可信代理配置。个人设置 `record_ip_log` 为真、为假或缺失时行为一致，写日志时不查询此设置。
 - 保留旧字段的读写兼容、站点日志开关和既有查看及导出权限。无 HTTP 请求时不虚构 IP，不回填历史记录。
-- 安全页「隐私」说明自动记录 IP，不能恢复无效的个人开关或保存按钮。
-- 实现见 `model/log.go`、`web/src/features/security/components/privacy-card.tsx`。回归见 `controller/log_export_test.go` 的 `TestRequestLogsRecordClientIPRegardlessOfUserSetting`、安全页及隐私卡片测试。
+- 安全页不显示 IP 记录开关、保存按钮或说明卡片，也不保留空的「隐私」区块。后续同步时不得恢复这些控件。
+- 实现见 `model/log.go`、`web/src/features/security/index.tsx`。回归见 `controller/log_export_test.go` 的 `TestRequestLogsRecordClientIPRegardlessOfUserSetting` 及安全页的 `page.test.tsx`、`privacy-card.test.tsx`。
 
 ## 上游同步与交付检查
 
