@@ -16,12 +16,16 @@ func TestMigrateCreativeGenerationTimestampsFromUnixSeconds(t *testing.T) {
 	require.NoError(t, database.Exec(`
 CREATE TABLE creative_generations (
   id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  client_task_id TEXT NOT NULL,
+  media_type TEXT NOT NULL,
+  status TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   finished_at INTEGER
 )`).Error)
 	require.NoError(t, database.Exec(`
-INSERT INTO creative_generations (id, created_at, finished_at)
-VALUES (1, 1789010400, 1789010405)`).Error)
+INSERT INTO creative_generations (id, user_id, client_task_id, media_type, status, created_at, finished_at)
+VALUES (1, 7, 'legacy-1', 'image', 'completed', 1789010400, 1789010405)`).Error)
 	require.NoError(t, database.Exec(`
 CREATE TABLE creative_assets (
   id INTEGER PRIMARY KEY,
@@ -60,7 +64,7 @@ func TestMigrateCreativeDateTimeTimezoneOnce(t *testing.T) {
 	require.NoError(t, migrateCreativeGenerationTimestamps(database))
 	require.NoError(t, migrateCreativeGenerationTimestamps(database))
 	var createdAt, finishedAt string
-	row := database.Raw("SELECT created_at, finished_at FROM creative_generations WHERE id = 1").Row()
+	row := database.Raw("SELECT CAST(created_at AS TEXT), CAST(finished_at AS TEXT) FROM creative_generations WHERE id = 1").Row()
 	require.NoError(t, row.Scan(&createdAt, &finishedAt))
 	assert.Equal(t, "2026-09-10 10:00:00", createdAt)
 	assert.Equal(t, "2026-09-10 10:00:05", finishedAt)

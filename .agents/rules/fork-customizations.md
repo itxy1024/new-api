@@ -38,6 +38,7 @@
 
 - 普通管理员只能访问 `admin_visible=true` 的展示渠道，不能通过已知 ID 绕过列表范围。
 - 展示渠道不参与真实请求分发、模型可用性、优先级选择或渠道缓存路由；`admin_visible=false` 的真实渠道继续承担转发。
+- 插件读取渠道（`PluginReadChannels`，含指定渠道）及模型是否配置的判断（`IsModelConfiguredForGroups`）也必须排除展示渠道。
 - `admin_visible` 只由数据库维护：新增接口不能创建展示渠道，编辑接口不能覆盖原值。不能因为字段名包含 visible 就把它解释为普通渠道的通用展示开关。
 - 实现：`model/channel.go` 的 `ApplyChannelAdminScope`、`model/ability.go`、`model/channel_cache.go`、`controller/channel.go`、`controller/channel_authz.go`、`middleware/auth.go` 的 `RequireVisibleChannel`、`router/channel-router.go`。
 - 关键回归：`model/channel_visibility_test.go`。
@@ -150,6 +151,7 @@
 
 - 保留对历史 `type=message` 条目中非法 message ID 的清理，兼容普通序列化及透传请求体；内容、工具关联字段、其他类型 ID 和未知顶层字段必须保留。
 - 不能因合并上游 Responses 请求重构而漏掉透传分支的清理。
+- 透传分支清理历史消息 ID 后，仍须由 `requestplugin.PassThrough` 检查最终请求体，并保留插件拒绝请求的能力。
 - 实现：`relay/helper/responses_input_ids.go`、`relay/responses_request.go`；回归：`relay/helper/responses_input_ids_test.go`。
 
 ### 18. 定制镜像构建与版本展示

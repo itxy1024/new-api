@@ -1,12 +1,15 @@
 package model
 
 import (
+	"context"
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
@@ -47,6 +50,60 @@ func GetGroupEnabledModels(group string) []string {
 		Where("channel_id NOT IN (?)", DB.Model(&Channel{}).Select("id").Where("admin_visible = ?", true)).
 		Distinct("model").Pluck("model", &models)
 	return models
+}
+
+// PluginReadChannels retains the channel and group behind each visible
+// model. A model name alone cannot establish which plugin or project owns it.
+func PluginReadChannels(ctx context.Context, groups []string, pinnedID int) ([]Channel, map[int][]Ability, error) {
+	if len(groups) == 0 {
+		return nil, nil, nil
+	}
+	db := DB.WithContext(ctx)
+	channels := db.Model(&Channel{}).Where("type = ? AND status = ? AND admin_visible = ?", constant.ChannelTypeTaskPlugin, common.ChannelStatusEnabled, false)
+	if pinnedID != 0 {
+		channels = channels.Where("id = ?", pinnedID)
+	}
+	var abilities []Ability
+	err := db.Select("group", "model", "channel_id").
+		Where(map[string]any{"group": groups, "enabled": true}).
+		Where("channel_id IN (?)", channels.Select("id")).Find(&abilities).Error
+	if err != nil {
+		return nil, nil, err
+	}
+	byChannel := make(map[int][]Ability)
+	var ids []int
+	for _, ability := range abilities {
+		// Some database collations compare group names case-insensitively.
+		if !slices.Contains(groups, ability.Group) {
+			continue
+		}
+		if _, seen := byChannel[ability.ChannelId]; !seen {
+			ids = append(ids, ability.ChannelId)
+		}
+		byChannel[ability.ChannelId] = append(byChannel[ability.ChannelId], ability)
+	}
+	if len(ids) == 0 {
+		return nil, nil, nil
+	}
+	// Load credentials only for a selected upstream, never for discovery.
+	var result []Channel
+	err = channels.Select("id", "type", "base_url", "setting", "settings", "group", "models", "priority", "weight").
+		Where("id IN ?", ids).Find(&result).Error
+	return result, byChannel, err
+}
+
+// IsModelConfiguredForGroups checks enabled and disabled channel abilities for
+// the requested model and its routing name.
+func IsModelConfiguredForGroups(groups []string, modelName string) (bool, error) {
+	names := []string{modelName}
+	if normalized := ratio_setting.RoutingMatchModelName(modelName); normalized != "" && normalized != modelName {
+		names = append(names, normalized)
+	}
+	var ability Ability
+	result := DB.Select("channel_id").Where(map[string]any{"group": groups, "model": names}).
+		Where("channel_id NOT IN (?)", DB.Model(&Channel{}).Select("id").Where("admin_visible = ?", true)).
+		Limit(1).Find(&ability)
+	return result.RowsAffected > 0, result.Error
 }
 
 func GetEnabledModels() []string {
@@ -125,7 +182,10 @@ func GetChannel(
 	filters []dto.ChannelFilter,
 ) (*Channel, error) {
 	var abilities []Ability
-	err := DB.Where(commonGroupCol+" = ? and model = ? and enabled = ?", group, model, true).Order("priority DESC, weight DESC").Find(&abilities).Error
+	// 精确匹配和模型别名回退都要在排序和加权前排除展示渠道。
+	candidates := DB.Where("channel_id IN (?)", DB.Model(&Channel{}).Select("id").Where("admin_visible = ?", false)).
+		Order("priority DESC, weight DESC").Session(&gorm.Session{})
+	err := candidates.Where(commonGroupCol+" = ? and model = ? and enabled = ?", group, model, true).Find(&abilities).Error
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +193,7 @@ func GetChannel(
 	// Like the memory cache, retry with the routing name (for example without
 	// @ modifiers) when no channel serves the exact name.
 	if normalized := ratio_setting.RoutingMatchModelName(model); len(abilities) == 0 && normalized != "" && normalized != model {
-		err = DB.Where(commonGroupCol+" = ? and model = ? and enabled = ?", group, normalized, true).Order("priority DESC, weight DESC").Find(&abilities).Error
+		err = candidates.Where(commonGroupCol+" = ? and model = ? and enabled = ?", group, normalized, true).Find(&abilities).Error
 		if err != nil {
 			return nil, err
 		}
@@ -181,7 +241,7 @@ func GetChannel(
 	} else {
 		return nil, nil
 	}
-	err = DB.First(&channel, "id = ?", channel.Id).Error
+	err = DB.First(&channel, "id = ? AND admin_visible = ?", channel.Id, false).Error
 	return &channel, err
 }
 
@@ -429,5 +489,6 @@ func FixAbility() (int, int, error) {
 		}
 	}
 	InitChannelCache()
+	BumpSyncTopic(SyncTopicChannels)
 	return successCount, failCount, nil
 }

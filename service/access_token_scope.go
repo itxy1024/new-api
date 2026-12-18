@@ -140,7 +140,7 @@ func AccessTokenCatalog(userID, role int) []AccessTokenCatalogGroup {
 				}
 			}
 			if len(resource.Actions) > 0 {
-				resources[AccessTokenGroupAdmin] = append(resources[AccessTokenGroupAdmin], resource)
+				resources[AccessTokenGroupAdmin] = mergeAccessTokenResource(resources[AccessTokenGroupAdmin], resource)
 			}
 		}
 	}
@@ -151,6 +151,17 @@ func AccessTokenCatalog(userID, role int) []AccessTokenCatalogGroup {
 		}
 	}
 	return groups
+}
+
+// 同一资源可同时有面板内置操作和单独授权的操作，例如日志读取和渠道查看。
+func mergeAccessTokenResource(resources []AccessTokenResource, extra AccessTokenResource) []AccessTokenResource {
+	for i := range resources {
+		if resources[i].Resource == extra.Resource {
+			resources[i].Actions = append(resources[i].Actions, extra.Actions...)
+			return resources
+		}
+	}
+	return append(resources, extra)
 }
 
 // AccessTokenScopeDictionary lists every resource a token scope can name,
@@ -164,7 +175,7 @@ func AccessTokenScopeDictionary() []AccessTokenResource {
 		resources = append(resources, resource)
 	}
 	for _, definition := range definitions {
-		resources = append(resources, AccessTokenResource{Resource: definition.Resource, LabelKey: definition.LabelKey, Actions: definition.Actions})
+		resources = mergeAccessTokenResource(resources, AccessTokenResource{Resource: definition.Resource, LabelKey: definition.LabelKey, Actions: definition.Actions})
 	}
 	return resources
 }

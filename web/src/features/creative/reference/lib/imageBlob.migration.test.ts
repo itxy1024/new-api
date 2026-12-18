@@ -346,6 +346,7 @@ describe('读写事务与写入回退', () => {
       id: 'new',
       width: 1,
       height: 1,
+      byteSize: atob(PNG.split(',')[1]).length,
     })
   })
 })
